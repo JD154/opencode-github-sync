@@ -22,7 +22,7 @@ const fs = require("node:fs");
 
 // ── UI imports ───────────────────────────────────────────────────────
 
-const { c, logo, title, info, warn, error, success, done, step, note, section } = require("./ui");
+const { c, logo, title, info, warn, error, success, done, step, note, section, t } = require("./ui");
 
 // ── Paths ────────────────────────────────────────────────────────────
 
@@ -46,7 +46,7 @@ function ensureSelectDependency() {
   if (fs.existsSync(selectDir)) return; // already installed
 
   console.log();
-    info("正在安装依赖...");
+    info(t("installingDeps"));
   try {
     execSync("npm install", {
       cwd: SCRIPTS_DIR,
@@ -55,7 +55,7 @@ function ensureSelectDependency() {
     });
     // no output, silent transition
   } catch (error) {
-    console.error(`${c.tn.red}❌ 安装 @inquirer/select 失败：${error.message}${c.reset}`);
+    console.error(`${c.tn.red}❌ ${t("installFailed")}${error.message}${c.reset}`);
     process.exit(1);
   }
 }
@@ -78,14 +78,15 @@ async function chooseTarget(action, force) {
   const stripAnsi = (s) => s.replace(/\x1b\[[0-9;]*m/g, "");
 
   const menuItems = [
-    { name: `○ 仅配置`, value: "config", label: "仅配置" },
-    { name: `○ 仅会话`, value: "sessions", label: "仅会话" },
-    { name: `○ 全部`, value: "both", label: "全部" },
-    { name: `○ 退出`, value: "quit", label: "退出" },
+    { name: `○ ${t("onlyConfig")}`, value: "config", label: t("onlyConfig") },
+    { name: `○ ${t("onlySessions")}`, value: "sessions", label: t("onlySessions") },
+    { name: `○ ${t("all")}`, value: "both", label: t("all") },
+    { name: `○ ${t("quit")}`, value: "quit", label: t("quit") },
   ];
 
   const target = await select({
-    message: `${c.tn.cyan}?${R} 你想同步什么？`,
+    message: `${c.tn.cyan}?${R} ${t("whatToSync")}`,
+
     choices: menuItems.map(item => ({ name: item.name, value: item.value })),
     theme: {
       prefix: "",
@@ -111,7 +112,7 @@ async function chooseTarget(action, force) {
         console.log(`    ${DIM}○ ${item.label}${R}`);
       }
     }
-    console.log(`  ${c.tn.gray}已取消${c.reset}`);
+    console.log(`  ${c.tn.gray}${t("cancelled")}${c.reset}`);
     process.exit(0);
   }
 
@@ -132,7 +133,7 @@ async function chooseTarget(action, force) {
 
 function runScript(scriptPath, args, label) {
   if (!fs.existsSync(scriptPath)) {
-    console.error(`${c.tn.red}❌ 脚本不存在：${scriptPath}${c.reset}`);
+    console.error(`${c.tn.red}❌ ${t("scriptNotFound")} ${scriptPath}${c.reset}`);
     process.exit(1);
   }
 
@@ -178,7 +179,7 @@ function runScript(scriptPath, args, label) {
         return;
       }
 
-      error(`${label}失败`);
+      error(`${label} ${t("failed")}`);
       if (stderr.trim()) console.log(stderr.trim());
       reject(new Error(`${label} exited with code ${code}`));
     });
@@ -189,14 +190,14 @@ function runConfigSync(action, force, target) {
   const args = [action];
   if (force) args.push("--force");
   if (target) args.push(`--target=${target}`, `--action=${action}`);
-  return runScript(SYNC_CONFIG_SCRIPT, args, action === "status" ? "正在检查配置状态..." : `正在 ${action === "push" ? "Push" : "Pull"} 配置...`);
+  return runScript(SYNC_CONFIG_SCRIPT, args, action === "status" ? t("checkingStatus") : `${action === "push" ? t("pushing") : t("pulling")} ${t("configFiles")}...`);
 }
 
 function runSessionSync(action, force, target) {
   const args = [action];
   if (force) args.push("--force");
   if (target) args.push(`--target=${target}`, `--action=${action}`);
-  return runScript(SYNC_SESSIONS_SCRIPT, args, action === "status" ? "正在检查会话状态..." : `正在 ${action === "push" ? "Push" : "Pull"} 会话...`);
+  return runScript(SYNC_SESSIONS_SCRIPT, args, action === "status" ? t("checkingStatus") : `${action === "push" ? t("pushing") : t("pulling")} ${t("sessionData")}...`);
 }
 
 // ── Dispatch ─────────────────────────────────────────────────────────
@@ -227,10 +228,10 @@ async function dispatch(action, target, force) {
 // ── Status ───────────────────────────────────────────────────────────
 
 function showStatus() {
-  title("📊 OpenCode Sync 状态");
-  section("⚙️  配置");
+  title(`📊 ${t("statusTitle")}`);
+  section(`⚙️  ${t("configSection")}`);
   return runConfigSync("status", false).then(() => {
-  section("💾 会话");
+  section(`💾 ${t("sessionSection")}`);
   return runSessionSync("status", false);
   }).then(() => {
     console.log();
@@ -240,16 +241,16 @@ function showStatus() {
 // ── Help ─────────────────────────────────────────────────────────────
 
 function showHelp() {
-  title("❓ OpenCode Sync 帮助");
-  section("常用命令");
-  console.log(`    ${c.tn.cyan}opencode-push${c.reset}          交互式 Push`);
-  console.log(`    ${c.tn.cyan}opencode-pull${c.reset}          交互式 Pull`);
-  console.log(`    ${c.tn.cyan}opencode-push-force${c.reset}    强制 Push（覆盖远端）`);
-  console.log(`    ${c.tn.cyan}opencode-pull-force${c.reset}    强制 Pull（覆盖本地）`);
-  console.log(`    ${c.tn.cyan}opencode-push status${c.reset}   查看同步状态`);
+  title(`❓ ${t("helpTitle")}`);
+  section(t("commonCommands"));
+  console.log(`    ${c.tn.cyan}opencode-push${c.reset}          ${t("interactivePush")}`);
+  console.log(`    ${c.tn.cyan}opencode-pull${c.reset}          ${t("interactivePull")}`);
+  console.log(`    ${c.tn.cyan}opencode-push-force${c.reset}    ${t("forcePush")}`);
+  console.log(`    ${c.tn.cyan}opencode-pull-force${c.reset}    ${t("forcePull")}`);
+  console.log(`    ${c.tn.cyan}opencode-push status${c.reset}   ${t("showStatus")}`);
   console.log();
-  section("说明");
-  note("会话数据需要在 OpenCode 外部同步，脚本会自动处理进程检查");
+  section(t("notes"));
+  note(t("restartRequired"));
   console.log();
 }
 
@@ -273,7 +274,7 @@ async function main() {
   }
 
   if (action !== "push" && action !== "pull") {
-    console.error(`${c.tn.red}❌ Unknown action: ${action}${c.reset}`);
+    console.error(`${c.tn.red}❌ ${t("unknownAction")} ${action}${c.reset}`);
     showHelp();
     process.exit(1);
   }
@@ -285,9 +286,9 @@ async function main() {
 main().catch((e) => {
   if (e.name === "ExitPromptError") {
     // User pressed Ctrl+C during the select prompt
-    console.log(`\n${c.tn.gray}已取消${c.reset}`);
+    console.log(`\n${c.tn.gray}${t("cancelled")}${c.reset}`);
     process.exit(0);
   }
-  console.error(`${c.tn.red}发生意外错误：${e.message}${c.reset}`);
+  console.error(`${c.tn.red}${t("unknownAction")} ${e.message}${c.reset}`);
   process.exit(1);
 });

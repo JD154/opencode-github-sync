@@ -21,6 +21,7 @@ const { execSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { t } = require("./i18n");
 
 // ---------------------------------------------------------------------------
 // Paths
@@ -87,7 +88,7 @@ function selfUpdate() {
   try {
     git("fetch origin main");
   } catch {
-    console.warn("⚠️  Fetch failed (offline?), skipping self-update");
+    console.warn("⚠️  " + t("fetchFailedOffline"));
     return [];
   }
 
@@ -108,9 +109,9 @@ function selfUpdate() {
   // Pull ONLY the runtime files — never overwrite user config.
   try {
     git(`checkout origin/main -- ${RUNTIME_PATHS.join(" ")}`);
-    console.log("🔄 Scripts updated from remote");
+    console.log("🔄 " + t("scriptsUpdated"));
   } catch (err) {
-    console.warn("⚠️  Failed to update scripts:", err.message);
+    console.warn("⚠️  " + t("updateFailed"), err.message);
     return [];
   }
 
@@ -139,16 +140,16 @@ function ensureDependencies(updatedFiles) {
 
   if (!needInstall) return;
 
-  console.log("📦 Installing dependencies...");
+  console.log("📦 " + t("installingDepsLauncher"));
   try {
     execSync("npm install", {
       cwd: scriptsDir,
       encoding: "utf8",
       stdio: "pipe",
     });
-    console.log("✅ Dependencies installed");
+    console.log("✅ " + t("depsInstalled"));
   } catch (err) {
-    console.error("❌ npm install failed:", (err.stderr || err.message).trim());
+    console.error("❌ " + t("npmInstallFailed") + (err.stderr || err.message).trim());
     process.exit(1);
   }
 }
@@ -159,8 +160,8 @@ function ensureDependencies(updatedFiles) {
 
 function delegate() {
   if (!fs.existsSync(coreScript)) {
-    console.error(`❌ Core script not found: ${coreScript}`);
-    console.error("   Run a pull first, or reinstall the sync scripts.");
+    console.error(`❌ ${t("coreScriptNotFound")} ${coreScript}`);
+    console.error("   " + t("runPullFirst"));
     process.exit(1);
   }
 

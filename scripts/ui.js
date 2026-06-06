@@ -5,6 +5,8 @@
 // ─────────────────────────────────────────────────────
 "use strict";
 
+const { t } = require("./i18n");
+
 const c = {
   reset: "\x1b[0m",
   bold: "\x1b[1m",
@@ -59,7 +61,7 @@ function logo(action = "push", force = false) {
   const brandStyled = c.bold + c.white + brandText + c.reset;
   const sep = c.tn.gray + " — " + c.reset;
   const icon = c.tn.purple + "⚡" + c.reset;
-  const actionText = action === "push" ? "Push to GitHub" : "Pull from GitHub";
+  const actionText = action === "push" ? t("interactivePush") : t("interactivePull");
   const actionStyled = c.tn.cyan + actionText + c.reset;
   const forceTag = force ? "  " + c.tn.red + c.bold + "⚠ FORCE" + c.reset : "";
 
@@ -109,15 +111,15 @@ function separator() {
 function completionBanner(action, target) {
   separator();
   const actionLabel = action === "push" ? "Push" : "Pull";
-  const targetLabel = target === "config" ? "配置文件" : target === "sessions" ? "会话数据" : "配置和会话";
-  console.log(`  \x1b[38;2;0;210;106m${c.bold}✨ 同步完成！${c.reset}  ${c.tn.slate}${targetLabel}已成功 ${actionLabel}${c.reset}`);
+  const targetLabel = target === "config" ? t("configFiles") : target === "sessions" ? t("sessionData") : t("configAndSessions");
+  console.log(`  \x1b[38;2;0;210;106m${c.bold}✨ ${t("syncComplete")}${c.reset}  ${c.tn.slate}${targetLabel} ${actionLabel}${c.reset}`);
   console.log();
 }
 
 function upToDateBanner(action, target) {
   separator();
-  const targetLabel = target === "config" ? "配置文件" : target === "sessions" ? "会话数据" : "配置和会话";
-  console.log(`  \x1b[38;2;0;210;106m${c.bold}✨ 同步完成！${c.reset}  ${c.tn.slate}${targetLabel}已是最新${c.reset}`);
+  const targetLabel = target === "config" ? t("configFiles") : target === "sessions" ? t("sessionData") : t("configAndSessions");
+  console.log(`  \x1b[38;2;0;210;106m${c.bold}✨ ${t("syncComplete")}${c.reset}  ${c.tn.slate}${targetLabel} ${t("upToDate")}${c.reset}`);
   console.log();
 }
 
@@ -132,7 +134,7 @@ function formatStats(added, modified, deleted, renamed) {
   if (renamed > 0) parts.push(`${c.tn.cyan}🔄${renamed}${c.reset}`);
 
   if (parts.length === 0) {
-    return `${c.tn.gray}已是最新${c.reset}`;
+    return `${c.tn.gray}${t("upToDate")}${c.reset}`;
   }
 
   return parts.join(` ${c.tn.gray}│${c.reset} `);
@@ -173,4 +175,5 @@ module.exports = {
   upToDateBanner,
   formatStats,
   formatDiffStats,
+  t,
 };

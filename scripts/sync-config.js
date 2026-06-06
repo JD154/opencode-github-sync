@@ -34,7 +34,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
 const { execSync } = require("node:child_process");
-const { c, success, error, warn, step, note, formatStats, formatDiffStats, completionBanner, upToDateBanner } = require("./ui");
+const { c, success, error, warn, step, note, formatStats, formatDiffStats, completionBanner, upToDateBanner, t } = require("./ui");
 
 // ── Constants ────────────────────────────────────────────────────────
 
@@ -111,8 +111,8 @@ function getAgentsRoot() {
 function getRemoteUrl() {
   const url = process.env.SYNC_REMOTE_URL;
   if (!url) {
-    error("SYNC_REMOTE_URL environment variable is not set.");
-    console.error("   Set it to your GitHub repo URL, e.g.:");
+    error(t("envNotSet"));
+    console.error("   " + t("setRemoteUrl"));
     console.error("   export SYNC_REMOTE_URL=\"https://github.com/user/repo.git\"");
     process.exit(1);
   }
@@ -431,7 +431,7 @@ function doPush(root, force, stageInFn, msgPrefix, action, target) {
   // ── Step 5: Check for changes
   const status = git("status --short", { cwd: root });
   if (!status.ok || !status.out) {
-    success("已是最新");
+    success(t("upToDate"));
     upToDateBanner(action, target);
     return;
   }
@@ -444,7 +444,7 @@ function doPush(root, force, stageInFn, msgPrefix, action, target) {
   const totalChanges = added + modified + deleted + renamed;
 
   // Show staging result with stats
-  success(`正在从 4 个目录暂存文件...  ${formatStats(added, modified, deleted, renamed)}`);
+  success(`${t("stagingFiles", "4")}  ${formatStats(added, modified, deleted, renamed)}`);
   // List changed files
   for (const line of lines) {
     const status_char = line.charAt(0);
@@ -457,10 +457,10 @@ function doPush(root, force, stageInFn, msgPrefix, action, target) {
   const msg = commitMessage(msgPrefix);
   const commitResult = git(`commit -m "${msg}"`, { cwd: root });
   if (!commitResult.ok) {
-    error(`Commit 失败：${(commitResult.err || commitResult.out).split("\n")[0]}`);
+    error(`${t("commitFailed")} ${(commitResult.err || commitResult.out).split("\n")[0]}`);
     process.exit(1);
   }
-  success(`已提交：${totalChanges} 个文件变更`);
+    success(`${t("committed")} ${totalChanges} ${t("fileChanges")}`);
 
   // ── Step 7: Rebase + push
   const remoteRef = git(`rev-parse origin/${BRANCH}`, { cwd: root });
@@ -468,10 +468,10 @@ function doPush(root, force, stageInFn, msgPrefix, action, target) {
     // First push
     const pushResult = git(`push -u origin ${BRANCH}`, { cwd: root });
     if (pushResult.ok) {
-      success("已 Push 到 GitHub repo（首次 Push）");
+      success(t("firstPush"));
       completionBanner(action, target);
     } else {
-      error(`Push 失败：${(pushResult.err || "").split("\n")[0]}`);
+      error(`${t("pushFailed")} ${(pushResult.err || "").split("\n")[0]}`);
       process.exit(1);
     }
     return;
@@ -482,10 +482,10 @@ function doPush(root, force, stageInFn, msgPrefix, action, target) {
   if (pullResult.ok) {
     const pushResult = git(`push origin ${BRANCH}`, { cwd: root });
     if (pushResult.ok) {
-      success("已 Push 到 GitHub repo（rebase，无冲突）");
+      success(t("pushed"));
       completionBanner(action, target);
     } else {
-      error(`Push 失败：${(pushResult.err || "").split("\n")[0]}`);
+      error(`${t("pushFailed")} ${(pushResult.err || "").split("\n")[0]}`);
       process.exit(1);
     }
     return;
@@ -497,14 +497,14 @@ function doPush(root, force, stageInFn, msgPrefix, action, target) {
   if (force) {
     const fpResult = git(`push --force-with-lease origin ${BRANCH}`, { cwd: root });
     if (fpResult.ok) {
-      success("已强制 Push 到 GitHub repo（force-with-lease）");
+      success(t("forcePushed"));
       completionBanner(action, target);
     } else {
-      error(`强制 Push 失败：${(fpResult.err || "").split("\n")[0]}`);
+      error(`${t("forcePushFailed")} ${(fpResult.err || "").split("\n")[0]}`);
       process.exit(1);
     }
   } else {
-    error("Rebase 冲突，请使用 --force 强制 Push");
+    error(t("rebaseConflict"));
     process.exit(1);
   }
 }
@@ -514,14 +514,14 @@ function doPull(root, force, stageOutFn, label, action, target) {
   if (!isGitRepo(root)) {
     const mode = initRepo(root);
     if (mode === "fresh") {
-      console.log(`${c.tn.gray}📭 GitHub repo 为空，请先在其他设备上 Push${c.reset}`);
+      console.log(`${c.tn.gray}📭 ${t("repoEmpty")}${c.reset}`);
       return;
     }
     // mode === "fetched" — we already have the content
     const files = git("ls-files", { cwd: root });
     const count = files.ok ? files.out.split("\n").filter(Boolean).length : 0;
     stageOutFn(root);
-    success(`首次 Pull 完成：📄+${count}`);
+    success(`${t("firstPull")} 📄+${count}`);
     completionBanner(action, target);
     return;
   }
@@ -548,18 +548,18 @@ function doPull(root, force, stageOutFn, label, action, target) {
       if (stashResult.ok) {
         didStash = true;
       } else {
-        error("Stash 失败：" + (stashResult.err || stashResult.out));
-        warn("请使用 --force 强制覆盖本地更改");
+        error(t("stashFailed") + (stashResult.err || stashResult.out));
+        warn(t("useForce"));
         process.exit(1);
       }
     }
   }
 
   // ── Step 3: Fetch
-  success("正在从 GitHub Fetch...");
+  success(t("fetching"));
   const fetchResult = git(`fetch origin ${BRANCH}`, { cwd: root });
   if (!fetchResult.ok) {
-    error("Fetch 失败：" + fetchResult.err);
+    error(t("fetchFailed") + fetchResult.err);
     process.exit(1);
   }
 
@@ -571,43 +571,43 @@ function doPull(root, force, stageOutFn, label, action, target) {
     const nameStatus = git(`diff --name-status HEAD origin/${BRANCH}`, { cwd: root });
     const resetResult = git(`reset --hard origin/${BRANCH}`, { cwd: root });
     if (!resetResult.ok) {
-      error("Reset 失败：" + resetResult.err);
+      error(t("resetFailed") + resetResult.err);
       process.exit(1);
     }
 
     if (didStash) {
       const popResult = git("stash pop", { cwd: root });
       if (!popResult.ok) {
-        error("Stash 恢复冲突");
+        error(t("stashConflict"));
         console.error(`   cd "${root}"`);
         console.error("   git stash show → git checkout -- . → git stash drop");
-        console.error("   或使用: opencode-pull-force");
+        console.error("   " + t("useForce"));
         process.exit(1);
       }
     }
 
     stageOutFn(root);
     const stats = formatDiffStats(nameStatus.ok ? nameStatus.out : "");
-    success(`已从 GitHub Pull：${stats}`);
+    success(`${t("pulled")} ${stats}`);
     completionBanner(action, target);
   } else {
     if (didStash) {
       const popResult = git("stash pop", { cwd: root });
       if (!popResult.ok) {
-        error("Stash 恢复冲突");
+        error(t("stashConflict"));
         console.error(`   cd "${root}"`);
         console.error("   git stash show → git checkout -- . → git stash drop");
-        console.error("   或使用: opencode-pull-force");
+        console.error("   " + t("useForce"));
         process.exit(1);
       }
     }
 
-    success("已是最新");
+    success(t("upToDate"));
     upToDateBanner(action, target);
   }
 
   if (label === "config") {
-    note("需要重启 OpenCode 生效");
+    note(t("restartRequired"));
   }
 }
 
@@ -619,7 +619,7 @@ function capitalize(s) {
 
 function cmdStatus(root) {
   if (!isGitRepo(root)) {
-    console.log(`${c.gray}📭 尚未初始化，请先执行 push 或 pull。${c.reset}`);
+    console.log(`${c.gray}📭 ${t("notInitialized")}${c.reset}`);
     return;
   }
 
@@ -627,13 +627,13 @@ function cmdStatus(root) {
   const lastCommit = git("log --oneline -1", { cwd: root });
   const status = git("status --short", { cwd: root });
 
-  console.log(`${c.cyan}📦 上次同步${c.reset}  ${lastCommit.ok ? lastCommit.out : "暂无提交记录"}`);
+  console.log(`${c.cyan}📦 ${t("lastSync")}${c.reset}  ${lastCommit.ok ? lastCommit.out : t("noCommits")}`);
 
   if (status.ok && status.out) {
     const lines = status.out.split("\n");
-    console.log(`${c.yellow}📝 检测到 ${lines.length} 项本地改动${c.reset}`);
+    console.log(`${c.yellow}📝 ${lines.length} ${t("localChanges")}${c.reset}`);
   } else {
-    console.log(`${c.green}✅ 当前干净，没有本地改动${c.reset}`);
+    console.log(`${c.green}✅ ${t("clean")}${c.reset}`);
   }
 }
 
@@ -654,11 +654,11 @@ const target = (args.find(a => a.startsWith("--target=")) || "").replace("--targ
 const action = (args.find(a => a.startsWith("--action=")) || "").replace("--action=", "") || command;
 const root = getConfigRoot();
 
-if (!fs.existsSync(root)) {
+  if (!fs.existsSync(root)) {
   if (command === "pull") {
     fs.mkdirSync(root, { recursive: true });
   } else {
-    console.error(`配置目录不存在：${root}`);
+    console.error(`${t("configDirMissing")} ${root}`);
     process.exit(1);
   }
 }
@@ -674,18 +674,18 @@ switch (command) {
     cmdStatus(root);
     break;
   default:
-    console.log("用法：node sync-config.js <command> [--force]");
+    console.log(`${t("usage")} node sync-config.js <command> [--force]`);
     console.log("");
-    console.log("命令：");
-    console.log("  push     Push 配置到 GitHub");
-    console.log("  pull     从 GitHub Pull 配置");
-    console.log("  status   查看同步状态和本地改动");
+    console.log(`${t("commands")}`);
+    console.log(`  push     ${t("pushCmdDesc")}`);
+    console.log(`  pull     ${t("pullCmdDesc")}`);
+    console.log(`  status   ${t("statusCmdDesc")}`);
     console.log("");
-    console.log("选项：");
-    console.log("  --force   push: rebase 冲突时强制 Push");
-    console.log("            pull: 丢弃本地改动（默认自动 stash）");
+    console.log(`${t("options")}`);
+    console.log(`  --force   ${t("forcePushDesc")}`);
+    console.log(`            ${t("forcePullDesc")}`);
     console.log("");
-    console.log("同步目录：");
+    console.log(`${t("syncDirectories")}`);
     console.log(`  config: ${getConfigRoot()}`);
     console.log(`  data:   ${getDataRoot()}`);
     console.log(`  state:  ${getStateRoot()}`);
